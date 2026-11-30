@@ -7,7 +7,7 @@ object Form1: TForm1
   ClientHeight = 630
   ClientWidth = 1000
   Position = poScreenCenter
-  LCLVersion = '4.2.0.0'
+  LCLVersion = '4.8.0.0'
   OnActivate = FormActivate
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate

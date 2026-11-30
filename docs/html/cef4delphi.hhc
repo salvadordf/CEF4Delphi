@@ -56166,6 +56166,10 @@
 <param name="Local" value="uCEFTypes.html#TCefDraggableRegionArray">
 </object>
 <li><object type="text/sitemap">
+<param name="Name" value="TCefKeyboardText">
+<param name="Local" value="uCEFTypes.html#TCefKeyboardText">
+</object>
+<li><object type="text/sitemap">
 <param name="Name" value="TCefSimulatedTouchPointArray">
 <param name="Local" value="uCEFTypes.html#TCefSimulatedTouchPointArray">
 </object>

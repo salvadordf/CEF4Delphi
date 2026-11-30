@@ -28821,6 +28821,10 @@
 <param name="Local" value="uCEFTypes.TCefKeyboardInputEvent.html#windows_key_code">
 </object>
 <li><object type="text/sitemap">
+<param name="Name" value="TCefKeyboardText">
+<param name="Local" value="uCEFTypes.html#TCefKeyboardText">
+</object>
+<li><object type="text/sitemap">
 <param name="Name" value="TCefKeyEvent">
 <param name="Local" value="uCEFTypes.TCefKeyEvent.html">
 </object>

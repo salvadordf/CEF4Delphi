@@ -336,6 +336,7 @@
         <DCCReference Include="..\source\uCEFComponentUpdateCallback.pas"/>
         <DCCReference Include="..\source\uCEFComponent.pas"/>
         <DCCReference Include="..\source\uCEFInputHandler.pas"/>
+        <DCCReference Include="..\source\uCEFDomCode.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

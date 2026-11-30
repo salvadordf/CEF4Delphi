@@ -5550,6 +5550,7 @@ const
   /// <para>TCefDomCode value.</para>
   /// <para><see href="https://bitbucket.org/chromiumembedded/cef/src/master/include/internal/cef_types_keyboard_codes.h">CEF source file: /include/internal/cef_types_keyboard_codes.h (cef_dom_code_t)</see></para>
   /// <para><see href="https://bitbucket.org/chromiumembedded/cef/src/master/include/base/internal/cef_dom_code_data.inc">CEF source file: /include/base/internal/cef_dom_code_data.inc</see></para>
+  /// <para><see href="https://github.com/chromium/chromium/blob/main/ui/events/keycodes/dom/dom_code_data.inc">Chromium source file: /ui/events/keycodes/dom/cef_dom_code_data.inc</see></para>
   /// </remarks>
   CEF_DOM_CODE_NONE = $000000;
   CEF_DOM_CODE_HYPER = $000010;

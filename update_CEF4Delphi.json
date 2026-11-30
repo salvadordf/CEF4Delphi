@@ -2,7 +2,7 @@
   "UpdateLazPackages" : [
     {
       "ForceNotify" : true,
-      "InternalVersion" : 923,
+      "InternalVersion" : 924,
       "Name" : "cef4delphi_lazarus.lpk",
       "Version" : "158.0.6"
     }

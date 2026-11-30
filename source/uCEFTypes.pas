@@ -5078,6 +5078,10 @@ type
     cursor_control                      : integer;
   end;
 
+  /// <summary>
+  /// Custom type for an array of char16_t
+  /// </summary>
+  TCefKeyboardText = array[0..3] of WideChar;
 
   /// <summary>
   /// Portable keyboard snapshot. Identity and text are resolved by the sender;
@@ -5144,7 +5148,7 @@ type
     /// unit; conversion does not buffer across messages. Text in RAWKEYDOWN is
     /// metadata; character insertion requires a separate CHAR event.
     /// </summary>
-    text                                : array[0..3] of WideChar;
+    text                                : TCefKeyboardText;
     /// <summary>
     /// Text with modifiers other than Shift removed, following Blink's native
     /// conversion semantics. Preserve this source buffer when replacing |text|
@@ -5152,7 +5156,7 @@ type
     /// Uses the same UTF-16 buffer format and termination requirements as
     /// |text|.
     /// </summary>
-    unmodified_text                     : array[0..3] of WideChar;
+    unmodified_text                     : TCefKeyboardText;
   end;
 
 

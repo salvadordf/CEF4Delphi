@@ -241,7 +241,8 @@ contains
   uCEFComponentUpdater in '..\source\uCEFComponentUpdater.pas',
   uCEFComponentUpdateCallback in '..\source\uCEFComponentUpdateCallback.pas',
   uCEFComponent in '..\source\uCEFComponent.pas',
-  uCEFInputHandler in '..\source\uCEFInputHandler.pas';
+  uCEFInputHandler in '..\source\uCEFInputHandler.pas',
+  uCEFDomCode in '..\source\uCEFDomCode.pas';
 
 end.
 

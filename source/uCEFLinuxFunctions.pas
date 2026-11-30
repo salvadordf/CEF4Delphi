@@ -15,8 +15,8 @@ interface
 uses
   {$IFDEF FPC}
     ctypes, keysym, xf86keysym, x, xlib, LCLVersion,
-    {$IFDEF LCLGTK2}gdk2, gtk2proc, gtk2int, Gtk2Def, gdk2x, Gtk2Extra,{$ENDIF}
-    {$IFDEF LCLGTK3}LazGdk3, LazGtk3, LazGLib2, gtk3procs,{$ENDIF}
+    {$IFDEF LCLGTK2}gdk2, gtk2, gtk2proc, gtk2int, Gtk2Def, gdk2x, Gtk2Extra, glib2, xkblib, uCEFDomCode,{$ENDIF}
+    {$IFDEF LCLGTK3}LazGdk3, LazGtk3, LazGLib2, gtk3procs, xkblib, uCEFDomCode,{$ENDIF}
     {$IFDEF LCLQT}qt4,{$ENDIF}
     {$IFDEF LCLQT5}qt5,{$ENDIF}
     {$IFDEF LCLQT6}qt6,{$ENDIF}
@@ -43,6 +43,7 @@ function  GetCefStateModifiers(state : TGdkModifierType) : integer;
 function  GetWindowsKeyCodeWithoutLocation(key_code : integer) : integer;
 function  GetControlCharacter(windows_key_code : integer; shift : boolean) : integer;
 {$IF DEFINED(LINUXFMX) or DEFINED(LCLGTK2) or DEFINED(LCLGTK3)}
+procedure KeyboardInputEventFromGdkEvent(event: PGdkEventKey; var key_event : TCefKeyboardInputEvent);
 procedure GdkEventKeyToCEFKeyEvent(GdkEvent: PGdkEventKey; var aCEFKeyEvent : TCEFKeyEvent);
 function  GdkEventToWindowsKeyCode(Event: PGdkEventKey) : integer;
 {$IFEND}
@@ -71,6 +72,10 @@ function gdk_screen_get_default:PGdkScreen; cdecl; external 'libgdk-3.so';
 function gdk_screen_get_resolution(screen:PGdkScreen):gdouble; cdecl; external 'libgdk-3.so';
 {$ENDIF}
 {$IFDEF FPC}
+{$IFDEF LCLGTK2}
+function gdk_window_get_display(window: PGdkWindow): PGdkDisplay; cdecl; external gdklib;
+procedure gdk_keymap_add_virtual_modifiers(keymap: PGdkKeymap; state: PGdkModifierType); cdecl; external gdklib;
+{$ENDIF}
 {$IFDEF LCLGTK3}
 function gdk_x11_window_get_xid(window: PGdkWindow): TXID; cdecl; external 'libgdk-3.so.0';
 function gdk_x11_get_default_xdisplay: PDisplay; cdecl; external 'libgdk-3.so.0';
@@ -93,7 +98,7 @@ uses
   {$ELSE}
   SysUtils,
   {$ENDIF}                   
-  uCEFLinuxConstants, uCEFConstants;
+  uCEFLinuxConstants, uCEFConstants, uCEFMiscFunctions;
 {$ENDIF}
 
 {$IFDEF LINUX}
@@ -567,6 +572,138 @@ begin
 end;
 
 {$IF DEFINED(LINUXFMX) or DEFINED(LCLGTK2) or DEFINED(LCLGTK3)}
+function DomCodeFromXkbKeycode(XKB: word): cardinal;
+var
+  i : integer;
+begin                    
+  Result := CEF_DOM_CODE_NONE;
+
+  for i := 0 to pred(length(CEFDomCodeArray)) do
+    if CEFDomCodeArray[i].XKB = XKB then
+      begin
+        Result := CEFDomCodeArray[i].USB;
+        exit;
+      end;
+end;
+
+procedure SetKeyboardText(Scalar: Cardinal; var Text: TCefKeyboardText);
+begin
+  FillChar(Text, SizeOf(Text), 0);
+
+  if (Scalar <= $FFFF) then
+    Text[0] := WideChar(Scalar)
+  else
+    if (Scalar <= $10FFFF) then
+      begin
+        Dec(Scalar, $10000);
+        Text[0] := WideChar($D800 + (Scalar shr 10));
+        Text[1] := WideChar($DC00 + (Scalar and $3FF));
+      end;
+end;
+
+procedure KeyboardInputEventFromGdkEvent(event: PGdkEventKey; var key_event : TCefKeyboardInputEvent);
+const
+  GDK_SUPER_MASK = 26;
+  GDK_META_MASK  = 28;
+var
+  display : PGdkDisplay;
+  unicode, insertion, unmodified_text : cardinal;
+  virtual_state, consumed : TGdkModifierType;
+  num_lock_on : boolean;
+  alt_graph_mask, unmodified : guint;
+  native_display : PDisplay;
+  keymap : PGdkKeymap;
+  group, level : gint;
+begin
+  display := gdk_window_get_display(event^.window);
+  keymap := gdk_keymap_get_for_display(display);
+  key_event.dom_code := DomCodeFromXkbKeycode(event^.hardware_keycode);
+  unicode := gdk_keyval_to_unicode(event^.keyval);
+  key_event.dom_key := CefNonPrintableDomKeyFromXKeysym(event^.keyval);
+
+  if (key_event.dom_key = CEF_DOM_KEY_NONE) then
+    begin
+      if (unicode <> 0) then
+        key_event.dom_key := unicode or CEF_DOM_KEY_UNICODE_FLAG
+       else
+        key_event.dom_key := CEF_DOM_KEY_UNIDENTIFIED;
+    end;
+
+  key_event.windows_key_code := CefWindowsKeyCodeFromDomCodeAndKey(key_event.dom_code, key_event.dom_key);
+  key_event.modifiers := GetCefStateModifiers(event^.state);
+  virtual_state := TGdkModifierType(event^.state);
+
+  // if is_x11
+  native_display := gdk_x11_display_get_xdisplay(display);
+  num_lock_on    := ((event^.state and XkbKeysymToModifiers(native_display, GDK_Num_Lock)) <> 0);
+  alt_graph_mask := XkbKeysymToModifiers(native_display, GDK_ISO_Level3_Shift) or
+                    XkbKeysymToModifiers(native_display, GDK_Mode_switch);
+  // endif is_x11
+
+  gdk_keymap_add_virtual_modifiers(keymap, @virtual_state);
+
+  if ((virtual_state and (GDK_SUPER_MASK or GDK_META_MASK)) <> 0) then
+    key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_COMMAND_DOWN;
+
+  if num_lock_on then
+    key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_NUM_LOCK_ON;
+
+  if (event^.keyval >= GDK_KP_Space) and (event^.keyval <= GDK_KP_9) then
+    key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_IS_KEY_PAD;
+
+  case key_event.dom_code of
+    CEF_DOM_CODE_SHIFT_LEFT,
+    CEF_DOM_CODE_CONTROL_LEFT,
+    CEF_DOM_CODE_ALT_LEFT,
+    CEF_DOM_CODE_META_LEFT:
+      key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_IS_LEFT;
+
+    CEF_DOM_CODE_SHIFT_RIGHT,
+    CEF_DOM_CODE_CONTROL_RIGHT,
+    CEF_DOM_CODE_ALT_RIGHT,
+    CEF_DOM_CODE_META_RIGHT:
+      key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_IS_RIGHT;
+  end;
+
+  if (((event^.state and alt_graph_mask) <> 0) or (key_event.dom_key = CEF_DOM_KEY_ALT_GRAPH)) then
+    key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_ALTGR_DOWN;
+
+  key_event.is_system_key := ord((key_event.modifiers and CEF_EVENTFLAG_ALT_DOWN) <> 0);
+
+  // Chromium's unmodified text keeps Shift, but removes shortcut modifiers.
+  unmodified := 0;
+
+  if not(gdk_keymap_translate_keyboard_state(keymap,
+                                             event^.hardware_keycode,
+                                             TGdkModifierType(event^.state and GDK_SHIFT_MASK),
+                                             event^.group,
+                                             @unmodified,
+                                             @group,
+                                             @level,
+                                             @consumed)) then
+    exit;
+
+  unmodified_text := gdk_keyval_to_unicode(unmodified);
+  if (key_event.windows_key_code = $0d) then
+    unmodified_text := $0d;
+
+  SetKeyboardText(unmodified_text, key_event.unmodified_text);
+
+  insertion := unicode;
+  if (key_event.windows_key_code = $0d) then
+    insertion := $0d;
+
+  if (((key_event.modifiers and CEF_EVENTFLAG_CONTROL_DOWN) <> 0) and
+      ((key_event.modifiers and CEF_EVENTFLAG_ALTGR_DOWN) = 0)) then
+    insertion := GetControlCharacter(key_event.windows_key_code,
+                                     ((key_event.modifiers and CEF_EVENTFLAG_SHIFT_DOWN) <> 0));
+
+  if ((key_event.dom_key and CEF_DOM_KEY_DEAD_FLAG) = CEF_DOM_KEY_DEAD_FLAG) then
+    insertion := 0;
+
+  SetKeyboardText(insertion, key_event.text);
+end;
+
 procedure GdkEventKeyToCEFKeyEvent(GdkEvent: PGdkEventKey; var aCEFKeyEvent : TCEFKeyEvent);
 var
   windows_key_code : integer;

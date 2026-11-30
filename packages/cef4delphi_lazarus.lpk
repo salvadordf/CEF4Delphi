@@ -22,7 +22,7 @@
     <Description Value="CEF4Delphi is an open source project created by Salvador Díaz Fau to embed Chromium-based browsers in applications made with Delphi or Lazarus/FPC."/>
     <License Value="MPL 1.1"/>
     <Version Major="158" Release="6"/>
-    <Files Count="221">
+    <Files Count="222">
       <Item1>
         <Filename Value="..\source\res\tbufferpanel.lrs"/>
         <Type Value="LRS"/>
@@ -925,6 +925,10 @@
         <Filename Value="..\source\uCEFInputHandler.pas"/>
         <UnitName Value="uCEFInputHandler"/>
       </Item221>
+      <Item222>
+        <Filename Value="..\source\uCEFDomCode.pas"/>
+        <UnitName Value="uCEFDomCode"/>
+      </Item222>
     </Files>
     <CompatibilityMode Value="True"/>
     <RequiredPkgs Count="5">
