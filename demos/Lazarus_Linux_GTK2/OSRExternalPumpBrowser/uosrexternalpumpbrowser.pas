@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls,
   LCLType, ComCtrls, Types, SyncObjs, LMessages,
   uCEFChromium, uCEFTypes, uCEFInterfaces, uCEFConstants, uCEFBufferPanel,
-  uCEFChromiumEvents;
+  uCEFChromiumEvents, gdk2;
 
 type
   { TForm1 }
@@ -25,6 +25,10 @@ type
     procedure Panel1Click(Sender: TObject);
     procedure Panel1Enter(Sender: TObject);
     procedure Panel1Exit(Sender: TObject);
+    procedure Panel1GdkKeyPress(Sender: TObject; aEvent: PGdkEventKey;
+      var aHandled: boolean);
+    procedure Panel1GdkKeyRelease(Sender: TObject; aEvent: PGdkEventKey;
+      var aHandled: boolean);
     procedure Panel1MouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure Panel1MouseEnter(Sender: TObject);
     procedure Panel1MouseLeave(Sender: TObject);
@@ -73,7 +77,8 @@ type
 
     function  getModifiers(Shift: TShiftState): TCefEventFlags;
     function  GetButton(Button: TMouseButton): TCefMouseButtonType;
-    procedure DoResize;
+    procedure DoResize;              
+    procedure SendMouseInput(const mouse : TCefMouseEvent; type_ : TCefMouseInputEventType; button : TCefMouseButtonType; click_count, X, Y: Integer);
 
     // CEF needs to handle these messages to call TChromium.NotifyMoveOrResizeStarted
     procedure WMMove(var Message: TLMMove); message LM_MOVE;
@@ -161,7 +166,7 @@ implementation
 //    destroyed. FCanClose is set to True and we can close the form safely.
 
 uses
-  Math, gtk2, glib2, gdk2, gtk2proc, gtk2int,
+  Math, gtk2, glib2, gtk2proc, gtk2int,
   uCEFMiscFunctions, uCEFApplication, uCEFBitmapBitBuffer, uCEFWorkScheduler,
   uCEFLinuxFunctions;
 
@@ -195,34 +200,6 @@ begin
 
   GlobalCEFApp.StartMainProcess;
   GlobalCEFWorkScheduler.CreateThread;
-end;
-
-function GTKKeyPress(Widget: PGtkWidget; Event: PGdkEventKey; Data: gPointer) : GBoolean; cdecl;
-var
-  TempCefEvent : TCefKeyEvent;
-begin
-  GdkEventKeyToCEFKeyEvent(Event, TempCefEvent);
-
-  if (Event^._type = GDK_KEY_PRESS) then
-    begin
-      TempCefEvent.kind := CEF_KEYEVENT_RAWKEYDOWN;
-      Form1.SendCEFKeyEvent(TempCefEvent);
-      TempCefEvent.kind := CEF_KEYEVENT_CHAR;
-      Form1.SendCEFKeyEvent(TempCefEvent);
-    end
-   else
-    begin
-      TempCefEvent.kind := CEF_KEYEVENT_KEYUP;
-      Form1.SendCEFKeyEvent(TempCefEvent);
-    end;
-
-  Result := True;
-end;
-
-procedure ConnectKeyPressReleaseEvents(const aWidget : PGtkWidget);
-begin
-  g_signal_connect(aWidget, 'key-press-event',   TGTKSignalFunc(@GTKKeyPress), nil);
-  g_signal_connect(aWidget, 'key-release-event', TGTKSignalFunc(@GTKKeyPress), nil);
 end;
 
 { TForm1 }
@@ -296,6 +273,38 @@ begin
   Chromium1.SetFocus(False);
 end;
 
+procedure TForm1.Panel1GdkKeyPress(Sender: TObject; aEvent: PGdkEventKey;
+  var aHandled: boolean);
+var
+  TempCefEvent : TCefKeyboardInputEvent;
+begin
+  aHandled := True;
+
+  FillChar(TempCefEvent, SizeOf(TCefKeyboardInputEvent), 0);
+  TempCefEvent.size := SizeOf(TCefKeyboardInputEvent);
+  KeyboardInputEventFromGdkEvent(aEvent, TempCefEvent);
+
+  TempCefEvent.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+  Chromium1.SendKeyboardEvent(TempCefEvent);
+  TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+  Chromium1.SendKeyboardEvent(TempCefEvent);
+end;
+
+procedure TForm1.Panel1GdkKeyRelease(Sender: TObject; aEvent: PGdkEventKey;
+  var aHandled: boolean);
+var
+  TempCefEvent : TCefKeyboardInputEvent;
+begin
+  aHandled := True;
+
+  FillChar(TempCefEvent, SizeOf(TCefKeyboardInputEvent), 0);
+  TempCefEvent.size := SizeOf(TCefKeyboardInputEvent);
+  KeyboardInputEventFromGdkEvent(aEvent, TempCefEvent);
+
+  TempCefEvent.type_ := CEF_KEYEVENT_KEYUP;
+  Chromium1.SendKeyboardEvent(TempCefEvent);
+end;
+
 procedure TForm1.Panel1MouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
@@ -307,7 +316,7 @@ begin
   TempEvent.y         := Y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseClickEvent(@TempEvent, GetButton(Button), False, 1);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_DOWN, GetButton(Button), 1, x, y);
 end;
 
 procedure TForm1.Panel1MouseEnter(Sender: TObject);
@@ -320,7 +329,7 @@ begin
   TempEvent.y         := TempPoint.y;
   TempEvent.modifiers := EVENTFLAG_NONE;
   DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseMoveEvent(@TempEvent, False);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_ENTER, CEF_MOUSE_BUTTON_NONE, 0, TempPoint.x, TempPoint.y);
 end;
 
 procedure TForm1.Panel1MouseLeave(Sender: TObject);
@@ -333,7 +342,7 @@ begin
   TempEvent.y         := TempPoint.y;
   TempEvent.modifiers := EVENTFLAG_NONE;
   DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseMoveEvent(@TempEvent, True);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_LEAVE, CEF_MOUSE_BUTTON_NONE, 0, TempPoint.x, TempPoint.y);
 end;
 
 procedure TForm1.Panel1MouseMove(Sender: TObject; Shift: TShiftState; X,
@@ -345,7 +354,7 @@ begin
   TempEvent.y         := y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseMoveEvent(@TempEvent, False);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_MOVE, CEF_MOUSE_BUTTON_NONE, 0, x, y);
 end;
 
 procedure TForm1.Panel1MouseUp(Sender: TObject; Button: TMouseButton;
@@ -357,19 +366,57 @@ begin
   TempEvent.y         := Y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseClickEvent(@TempEvent, GetButton(Button), True, 1);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_UP, GetButton(Button), 1, x, y);
 end;
 
 procedure TForm1.Panel1MouseWheel(Sender: TObject; Shift: TShiftState;
   WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 var
-  TempEvent  : TCefMouseEvent;
+  TempMouseEvent : TCefMouseEvent;
+  TempPoint, TempScreenPt : TPoint;
+  horizontal : boolean;
+  screen : TCefPoint;
+  input : TCefWheelInputEvent;
 begin
-  TempEvent.x         := MousePos.x;
-  TempEvent.y         := MousePos.y;
-  TempEvent.modifiers := getModifiers(Shift);
-  DeviceToLogical(TempEvent, Panel1.ScreenScale);
-  Chromium1.SendMouseWheelEvent(@TempEvent, 0, WheelDelta);
+  if not(Panel1.Focused) then exit;
+
+  horizontal := (ssShift in Shift);
+
+  TempPoint                := Panel1.ScreenToclient(MousePos);
+  TempMouseEvent.x         := TempPoint.x;
+  TempMouseEvent.y         := TempPoint.y;
+  TempMouseEvent.modifiers := getModifiers(Shift);
+
+  TempScreenPt := Panel1.ClientToScreen(TempPoint);
+  DeviceToLogical(TempScreenPt, Panel1.ScreenScale);
+  screen.x     := TempScreenPt.X;
+  screen.y     := TempScreenPt.Y;
+
+  input := MakeOsrWheelInputEvent(TempMouseEvent, screen.x, screen.y);
+
+  DeviceToLogical(TempMouseEvent, Panel1.ScreenScale);
+
+  input.x := TempMouseEvent.x;
+  input.y := TempMouseEvent.y;
+
+  if horizontal then
+    begin
+      if (WheelDelta >= 0) then
+        input.wheel_ticks_x := 1
+       else
+        input.wheel_ticks_x := -1;
+    end
+   else
+     if (WheelDelta >= 0) then
+       input.wheel_ticks_y := 1
+      else
+       input.wheel_ticks_y := -1;
+
+  input.delta_x     := input.wheel_ticks_x * 40;
+  input.delta_y     := input.wheel_ticks_y * 40;
+  input.delta_units := CEF_GESTURE_SCROLL_PIXEL;
+
+  Chromium1.SendWheelEvent(input);
 end;
 
 procedure TForm1.Panel1Resize(Sender: TObject);
@@ -663,8 +710,6 @@ begin
   FClosing        := False;
   FFirstLoad      := True;
   FResizeCS       := TCriticalSection.Create;
-
-  ConnectKeyPressReleaseEvents(PGtkWidget(Panel1.Handle));
 end;
 
 procedure TForm1.FormDestroy(Sender: TObject);
@@ -694,6 +739,23 @@ procedure TForm1.SnapshotBtnClick(Sender: TObject);
 begin
   if SaveDialog1.Execute then
     Panel1.SaveToFile(SaveDialog1.FileName);
+end;
+
+procedure TForm1.SendMouseInput(const mouse       : TCefMouseEvent;
+                                      type_       : TCefMouseInputEventType;
+                                      button      : TCefMouseButtonType;
+                                      click_count : integer;
+                                      X, Y: Integer);
+var
+  screen : TCefPoint;
+  TempScreenPt, TempViewPt : TPoint;
+begin
+  TempViewPt.x := x;
+  TempViewPt.y := y;
+  TempScreenPt := Panel1.ClientToScreen(TempViewPt);
+  screen.x     := TempScreenPt.X;
+  screen.y     := TempScreenPt.Y;
+  Chromium1.SendMouseEvent(MakeOsrMouseInputEvent(mouse, screen, type_, button, click_count));
 end;
 
 procedure TForm1.DoResize;

@@ -76,15 +76,13 @@ type
     procedure VerifyOpenGLErrors;
 
     function  getModifiers(Shift: TShiftState): TCefEventFlags;
-    function  GetButton(Button: TMouseButton): TCefMouseButtonType;
+    function  GetButton(Button: TMouseButton): TCefMouseButtonType;       
+    procedure SendMouseInput(const mouse : TCefMouseEvent; type_ : TCefMouseInputEventType; button : TCefMouseButtonType; click_count, X, Y: Integer);
 
     // CEF needs to handle these messages to call TChromium.NotifyMoveOrResizeStarted
     procedure WMMove(var Message: TLMMove); message LM_MOVE;
     procedure WMSize(var Message: TLMSize); message LM_SIZE;
     procedure WMWindowPosChanged(var Message: TLMWindowPosChanged); message LM_WINDOWPOSCHANGED;
-
-  public
-    procedure SendCEFKeyEvent(const aCefEvent : TCefKeyEvent);
   end;
 
 var
@@ -192,21 +190,23 @@ end;
 
 function GTKKeyPress(Widget: PGtkWidget; Event: PGdkEventKey; Data: gPointer) : GBoolean; cdecl;
 var
-  TempCefEvent : TCefKeyEvent;
-begin
-  GdkEventKeyToCEFKeyEvent(Event, TempCefEvent);
+  TempCefEvent : TCefKeyboardInputEvent;
+begin                     
+  FillChar(TempCefEvent, SizeOf(TCefKeyboardInputEvent), 0);
+  TempCefEvent.size := SizeOf(TCefKeyboardInputEvent);
+  KeyboardInputEventFromGdkEvent(Event, TempCefEvent);
 
   if (Event^._type = GDK_KEY_PRESS) then
     begin
-      TempCefEvent.kind := CEF_KEYEVENT_RAWKEYDOWN;
-      Form1.SendCEFKeyEvent(TempCefEvent);
-      TempCefEvent.kind := CEF_KEYEVENT_CHAR;
-      Form1.SendCEFKeyEvent(TempCefEvent);
+      TempCefEvent.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+      Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
+      TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+      Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
     end
    else
     begin
-      TempCefEvent.kind := CEF_KEYEVENT_KEYUP;
-      Form1.SendCEFKeyEvent(TempCefEvent);
+      TempCefEvent.type_ := CEF_KEYEVENT_KEYUP;
+      Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
     end;
 
   Result := True;
@@ -219,11 +219,6 @@ begin
 end;
 
 { TForm1 }
-
-procedure TForm1.SendCEFKeyEvent(const aCefEvent : TCefKeyEvent);
-begin
-  Chromium1.SendKeyEvent(@aCefEvent);
-end;
 
 procedure TForm1.GoBtnClick(Sender: TObject);
 begin
@@ -295,7 +290,7 @@ begin
   TempEvent.y         := Y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseClickEvent(@TempEvent, GetButton(Button), False, 1);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_DOWN, GetButton(Button), 1, x, y);
 end;
 
 procedure TForm1.Panel1MouseEnter(Sender: TObject);
@@ -308,7 +303,7 @@ begin
   TempEvent.y         := TempPoint.y;
   TempEvent.modifiers := EVENTFLAG_NONE;
   DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseMoveEvent(@TempEvent, False);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_ENTER, CEF_MOUSE_BUTTON_NONE, 0, TempPoint.x, TempPoint.y);
 end;
 
 procedure TForm1.Panel1MouseLeave(Sender: TObject);
@@ -321,7 +316,7 @@ begin
   TempEvent.y         := TempPoint.y;
   TempEvent.modifiers := EVENTFLAG_NONE;
   DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseMoveEvent(@TempEvent, True);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_LEAVE, CEF_MOUSE_BUTTON_NONE, 0, TempPoint.x, TempPoint.y);
 end;
 
 procedure TForm1.Panel1MouseMove(Sender: TObject; Shift: TShiftState; X,
@@ -333,7 +328,7 @@ begin
   TempEvent.y         := y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseMoveEvent(@TempEvent, False);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_MOVE, CEF_MOUSE_BUTTON_NONE, 0, x, y);
 end;
 
 procedure TForm1.Panel1MouseUp(Sender: TObject; Button: TMouseButton;
@@ -345,19 +340,57 @@ begin
   TempEvent.y         := Y;
   TempEvent.modifiers := getModifiers(Shift);
   DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseClickEvent(@TempEvent, GetButton(Button), True, 1);
+  SendMouseInput(TempEvent, CEF_MOUSE_EVENT_UP, GetButton(Button), 1, x, y);
 end;
 
 procedure TForm1.Panel1MouseWheel(Sender: TObject; Shift: TShiftState;
   WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 var
-  TempEvent  : TCefMouseEvent;
+  TempMouseEvent : TCefMouseEvent;
+  TempPoint, TempScreenPt : TPoint;
+  horizontal : boolean;
+  screen : TCefPoint;
+  input : TCefWheelInputEvent;
 begin
-  TempEvent.x         := MousePos.x;
-  TempEvent.y         := MousePos.y;
-  TempEvent.modifiers := getModifiers(Shift);
-  DeviceToLogical(TempEvent, GlobalCEFApp.DeviceScaleFactor);
-  Chromium1.SendMouseWheelEvent(@TempEvent, 0, WheelDelta);
+  if not(Panel1.Focused) then exit;
+
+  horizontal := (ssShift in Shift);
+
+  TempPoint                := Panel1.ScreenToclient(MousePos);
+  TempMouseEvent.x         := TempPoint.x;
+  TempMouseEvent.y         := TempPoint.y;
+  TempMouseEvent.modifiers := getModifiers(Shift);
+
+  TempScreenPt := Panel1.ClientToScreen(TempPoint);
+  DeviceToLogical(TempScreenPt, GlobalCEFApp.DeviceScaleFactor);
+  screen.x     := TempScreenPt.X;
+  screen.y     := TempScreenPt.Y;
+
+  input := MakeOsrWheelInputEvent(TempMouseEvent, screen.x, screen.y);
+
+  DeviceToLogical(TempMouseEvent, GlobalCEFApp.DeviceScaleFactor);
+
+  input.x := TempMouseEvent.x;
+  input.y := TempMouseEvent.y;
+
+  if horizontal then
+    begin
+      if (WheelDelta >= 0) then
+        input.wheel_ticks_x := 1
+       else
+        input.wheel_ticks_x := -1;
+    end
+   else
+     if (WheelDelta >= 0) then
+       input.wheel_ticks_y := 1
+      else
+       input.wheel_ticks_y := -1;
+
+  input.delta_x     := input.wheel_ticks_x * 40;
+  input.delta_y     := input.wheel_ticks_y * 40;
+  input.delta_units := CEF_GESTURE_SCROLL_PIXEL;
+
+  Chromium1.SendWheelEvent(input);
 end;
 
 procedure TForm1.Panel1Paint(Sender: TObject);
@@ -459,6 +492,23 @@ begin
     TMouseButton.mbMiddle : Result := CEF_MOUSE_BUTTON_MIDDLE;
     else                    Result := CEF_MOUSE_BUTTON_LEFT;
   end;
+end;
+
+procedure TForm1.SendMouseInput(const mouse       : TCefMouseEvent;
+                                      type_       : TCefMouseInputEventType;
+                                      button      : TCefMouseButtonType;
+                                      click_count : integer;
+                                      X, Y: Integer);
+var
+  screen : TCefPoint;
+  TempScreenPt, TempViewPt : TPoint;
+begin
+  TempViewPt.x := x;
+  TempViewPt.y := y;
+  TempScreenPt := Panel1.ClientToScreen(TempViewPt);
+  screen.x     := TempScreenPt.X;
+  screen.y     := TempScreenPt.Y;
+  Chromium1.SendMouseEvent(MakeOsrMouseInputEvent(mouse, screen, type_, button, click_count));
 end;
 
 procedure TForm1.Chromium1BeforeClose(Sender: TObject;

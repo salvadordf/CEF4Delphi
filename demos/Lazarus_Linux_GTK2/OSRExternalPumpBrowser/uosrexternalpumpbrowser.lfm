@@ -6,13 +6,13 @@ object Form1: TForm1
   Caption = ' Initializing browser. Please wait...'
   ClientHeight = 630
   ClientWidth = 1001
+  LCLVersion = '4.8.0.0'
   OnActivate = FormActivate
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   OnHide = FormHide
   OnShow = FormShow
-  LCLVersion = '3.4.0.0'
   object AddressPnl: TPanel
     Left = 0
     Height = 30
@@ -74,11 +74,14 @@ object Form1: TForm1
     Height = 600
     Top = 30
     Width = 1001
+    OnGdkKeyPress = Panel1GdkKeyPress
+    OnGdkKeyRelease = Panel1GdkKeyRelease
     Align = alClient
     Caption = 'Panel1'
     Color = clWhite
     ParentColor = False
     TabOrder = 1
+    TabStop = True
     OnClick = Panel1Click
     OnEnter = Panel1Enter
     OnExit = Panel1Exit
