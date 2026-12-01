@@ -608,7 +608,7 @@ const
 var
   display : PGdkDisplay;
   unicode, insertion, unmodified_text : cardinal;
-  virtual_state, consumed : TGdkModifierType;
+  virtual_state, consumed, newstate : TGdkModifierType;
   num_lock_on : boolean;
   alt_graph_mask, unmodified : guint;
   native_display : PDisplay;
@@ -635,14 +635,14 @@ begin
 
   // if is_x11
   native_display := gdk_x11_display_get_xdisplay(display);
-  num_lock_on    := ((event^.state and XkbKeysymToModifiers(native_display, GDK_Num_Lock)) <> 0);
+  num_lock_on    := ((guint(event^.state) and XkbKeysymToModifiers(native_display, GDK_Num_Lock)) <> 0);
   alt_graph_mask := XkbKeysymToModifiers(native_display, GDK_ISO_Level3_Shift) or
                     XkbKeysymToModifiers(native_display, GDK_Mode_switch);
   // endif is_x11
 
   gdk_keymap_add_virtual_modifiers(keymap, @virtual_state);
 
-  if ((virtual_state and (GDK_SUPER_MASK or GDK_META_MASK)) <> 0) then
+  if ((guint(virtual_state) and (GDK_SUPER_MASK or GDK_META_MASK)) <> 0) then
     key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_COMMAND_DOWN;
 
   if num_lock_on then
@@ -665,7 +665,7 @@ begin
       key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_IS_RIGHT;
   end;
 
-  if (((event^.state and alt_graph_mask) <> 0) or (key_event.dom_key = CEF_DOM_KEY_ALT_GRAPH)) then
+  if (((guint(event^.state) and alt_graph_mask) <> 0) or (key_event.dom_key = CEF_DOM_KEY_ALT_GRAPH)) then
     key_event.modifiers := key_event.modifiers or CEF_EVENTFLAG_ALTGR_DOWN;
 
   key_event.is_system_key := ord((key_event.modifiers and CEF_EVENTFLAG_ALT_DOWN) <> 0);
@@ -673,9 +673,15 @@ begin
   // Chromium's unmodified text keeps Shift, but removes shortcut modifiers.
   unmodified := 0;
 
+  {$IFDEF LCLGTK2}
+  newstate := TGdkModifierType(guint(event^.state) and GDK_SHIFT_MASK);
+  {$ELSE}
+  newstate := event^.state + [GDK_SHIFT_MASK];
+  {$ENDIF}
+
   if not(gdk_keymap_translate_keyboard_state(keymap,
                                              event^.hardware_keycode,
-                                             TGdkModifierType(event^.state and GDK_SHIFT_MASK),
+                                             newstate,
                                              event^.group,
                                              @unmodified,
                                              @group,
