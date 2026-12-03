@@ -2,6 +2,8 @@ unit uMainForm;
 
 {$mode objfpc}{$H+}
 
+{.$DEFINE LEGACY_KEYBOARD_EVENT_HANDLING}
+
 interface
 
 uses
@@ -378,9 +380,14 @@ begin
 end;
 
 procedure TMainForm.Panel1QTKeyPress(Sender: TObject; Event_: QEventH);   
-var
-  TempCefEvent : TCefKeyEvent;
+var                                               
+  {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
+  TempCefEvent : TCefKeyEvent;           
+  {$ELSE}
+  TempCefEvent : TCefKeyboardInputEvent;
+  {$ENDIF}
 begin
+  {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
   QTKeyEventToCEFKeyEvent(QKeyEventH(Event_), TempCefEvent);
 
   TempCefEvent.kind := CEF_KEYEVENT_RAWKEYDOWN;
@@ -393,17 +400,37 @@ begin
       //CefKeyEventLog(TempCefEvent);
       Chromium1.SendKeyEvent(@TempCefEvent);
     end;
+  {$ELSE}       
+  if QTKeyEventToCEFKeyboardInputEvent(QKeyEventH(Event_), TempCefEvent) then
+    begin
+      Chromium1.SendKeyboardEvent(TempCefEvent);
+      if AdjustCefKeyboardInputEvent(QKeyEventH(Event_), TempCefEvent) then
+        begin
+          TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+          Chromium1.SendKeyEvent(@TempCefEvent);
+        end; 
+    end;
+  {$ENDIF}
 end;
 
 procedure TMainForm.Panel1QTKeyRelease(Sender: TObject; Event_: QEventH);  
 var
+  {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
   TempCefEvent : TCefKeyEvent;
-begin
+  {$ELSE}
+  TempCefEvent : TCefKeyboardInputEvent;
+  {$ENDIF}
+begin                 
+  {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
   QTKeyEventToCEFKeyEvent(QKeyEventH(Event_), TempCefEvent);
 
   TempCefEvent.kind := CEF_KEYEVENT_KEYUP;
   //CefKeyEventLog(TempCefEvent);
-  Chromium1.SendKeyEvent(@TempCefEvent);
+  Chromium1.SendKeyEvent(@TempCefEvent);     
+  {$ELSE}
+  if QTKeyEventToCEFKeyboardInputEvent(QKeyEventH(Event_), TempCefEvent) then
+    Chromium1.SendKeyboardEvent(TempCefEvent);
+  {$ENDIF}
 end;
 
 procedure TMainForm.Panel1Resize(Sender: TObject);

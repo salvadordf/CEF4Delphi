@@ -17,9 +17,9 @@ uses
     ctypes, keysym, xf86keysym, x, xlib, LCLVersion,
     {$IFDEF LCLGTK2}gdk2, gtk2, gtk2proc, gtk2int, Gtk2Def, gdk2x, Gtk2Extra, glib2, xkblib, uCEFDomCode,{$ENDIF}
     {$IFDEF LCLGTK3}LazGdk3, LazGtk3, LazGLib2, gtk3procs, xkblib, uCEFDomCode,{$ENDIF}
-    {$IFDEF LCLQT}qt4,{$ENDIF}
-    {$IFDEF LCLQT5}qt5,{$ENDIF}
-    {$IFDEF LCLQT6}qt6,{$ENDIF}
+    {$IFDEF LCLQT}qt4, uCEFDomCode,{$ENDIF}
+    {$IFDEF LCLQT5}qt5, uCEFDomCode,{$ENDIF}
+    {$IFDEF LCLQT6}qt6, uCEFDomCode,{$ENDIF}
   {$ELSE}
     uCEFLinuxTypes,
   {$ENDIF}
@@ -48,10 +48,13 @@ procedure GdkEventKeyToCEFKeyEvent(GdkEvent: PGdkEventKey; var aCEFKeyEvent : TC
 function  GdkEventToWindowsKeyCode(Event: PGdkEventKey) : integer;
 {$IFEND}
 {$IF DEFINED(LCLQT) OR DEFINED(LCLQT5) OR DEFINED(LCLQT6)}
+function  DomCodeFromNativeScanCode(aScanCode: LongWord): cardinal;
 function  GetCefStateModifiers(KeyboardModifiers : QtKeyboardModifiers; NativeModifiers : LongWord) : TCefEventFlags;
-function  GetCefWindowsKeyCode(key : QtKey) : integer;
+function  GetCefWindowsKeyCode(key : QtKey) : integer;                             
+function  QTKeyEventToCEFKeyboardInputEvent(Event_: QKeyEventH; var key_event : TCefKeyboardInputEvent): boolean;
 procedure QTKeyEventToCEFKeyEvent(Event_ : QKeyEventH; var aCEFKeyEvent : TCEFKeyEvent);
-function  AdjustCefKeyCharEvent(Event_ : QKeyEventH; var aCEFKeyEvent : TCEFKeyEvent): boolean;
+function  AdjustCefKeyCharEvent(Event_ : QKeyEventH; var aCEFKeyEvent : TCEFKeyEvent): boolean;       
+function  AdjustCefKeyboardInputEvent(Event_ : QKeyEventH; var key_event : TCefKeyboardInputEvent): boolean;
 {$IFEND}
 
 {$IFDEF FMX}
@@ -763,7 +766,36 @@ end;
 {$IFEND}
 
 {$IF DEFINED(LCLQT) OR DEFINED(LCLQT5) OR DEFINED(LCLQT6)}
-function  GetCefStateModifiers(KeyboardModifiers : QtKeyboardModifiers; NativeModifiers : LongWord) : TCefEventFlags;
+function DomCodeFromNativeScanCode(aScanCode: LongWord): cardinal;
+var
+  i : integer;
+begin
+  Result := CEF_DOM_CODE_NONE;
+
+  for i := 0 to pred(length(CEFDomCodeArray)) do
+    if (CEFDomCodeArray[i].XKB = aScanCode) then
+      begin
+        Result := CEFDomCodeArray[i].USB;
+        exit;
+      end;
+end;
+
+procedure SetKeyboardText(Scalar: Cardinal; var Text: TCefKeyboardText);
+begin
+  FillChar(Text, SizeOf(Text), 0);
+
+  if (Scalar <= $FFFF) then
+    Text[0] := WideChar(Scalar)
+  else
+    if (Scalar <= $10FFFF) then
+      begin
+        Dec(Scalar, $10000);
+        Text[0] := WideChar($D800 + (Scalar shr 10));
+        Text[1] := WideChar($DC00 + (Scalar and $3FF));
+      end;
+end;
+
+function GetCefStateModifiers(KeyboardModifiers : QtKeyboardModifiers; NativeModifiers : LongWord) : TCefEventFlags;
 Const
   GDK_SHIFT_MASK   = 1 shl 0;
   GDK_LOCK_MASK    = 1 shl 1;
@@ -867,6 +899,80 @@ begin
   end;
 end;
 
+// input::NativeWebKeyboardEvent WebEventFactory::toWebKeyboardEvent(QKeyEvent *ev)
+// https://github.com/qt/qtwebengine/blob/069ebee0d1f27c008e1b9a7bf60860b38e134aa4/src/core/web_event_factory.cpp#L1658
+function QTKeyEventToCEFKeyboardInputEvent(Event_: QKeyEventH; var key_event : TCefKeyboardInputEvent): boolean;
+var
+  TempType : QEventType;
+  TempKey : integer;
+  TempModifiers : QtKeyboardModifiers;
+  TempNativeVirtualKey, TempNativeModifiers, TempNativeScanCode, insertion : LongWord;
+  TempText : WideString;
+begin
+  Result := False;
+
+  FillChar(key_event, SizeOf(TCefKeyboardInputEvent), 0);
+  key_event.size := SizeOf(TCefKeyboardInputEvent);
+
+  TempType := QEvent_type(QEventH(Event_));
+
+  case TempType of
+    QEventKeyRelease : key_event.type_ := CEF_KEYEVENT_KEYUP;
+    QEventKeyPress   : key_event.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+    else
+      exit;
+  end;
+
+  TempKey              := QKeyEvent_key(Event_);
+  TempModifiers        := QKeyEvent_modifiers(Event_);
+  TempNativeModifiers  := QKeyEvent_nativeModifiers(Event_);
+  TempNativeVirtualKey := QKeyEvent_nativeVirtualKey(Event_);
+  TempNativeScanCode   := QKeyEvent_nativeScanCode(Event_);
+  QKeyEvent_text(Event_, @TempText);
+
+  key_event.modifiers := GetCefStateModifiers(TempModifiers, TempNativeModifiers);
+  key_event.dom_code  := DomCodeFromNativeScanCode(TempNativeScanCode);
+  key_event.dom_key   := CefNonPrintableDomKeyFromXKeysym(TempNativeVirtualKey);
+
+  if (key_event.dom_key = CEF_DOM_KEY_NONE) then
+    begin
+      if (length(TempText) > 0) then
+        key_event.dom_key := ord(TempText[1]) or CEF_DOM_KEY_UNICODE_FLAG
+       else
+        key_event.dom_key := CEF_DOM_KEY_UNIDENTIFIED;
+    end;
+
+  key_event.windows_key_code := CefWindowsKeyCodeFromDomCodeAndKey(key_event.dom_code, key_event.dom_key);
+  key_event.is_system_key    := ord((key_event.modifiers and CEF_EVENTFLAG_ALT_DOWN) <> 0);
+
+  if (key_event.windows_key_code = $0d) then
+    begin
+      SetKeyboardText($0d, key_event.unmodified_text);       
+      SetKeyboardText($0d, key_event.text);
+    end
+   else
+    begin
+      if (length(TempText) > 0) then
+        insertion := ord(TempText[1])
+       else
+        insertion := 0;
+
+      SetKeyboardText(insertion, key_event.unmodified_text);
+
+      if (((key_event.modifiers and CEF_EVENTFLAG_CONTROL_DOWN) <> 0) and
+          ((key_event.modifiers and CEF_EVENTFLAG_ALTGR_DOWN) = 0)) then
+        insertion := GetControlCharacter(key_event.windows_key_code,
+                                         ((key_event.modifiers and CEF_EVENTFLAG_SHIFT_DOWN) <> 0));
+
+      if ((key_event.dom_key and CEF_DOM_KEY_DEAD_FLAG) = CEF_DOM_KEY_DEAD_FLAG) then
+        insertion := 0;
+
+      SetKeyboardText(insertion, key_event.text);
+    end;
+
+  Result := True;
+end;
+
 procedure QTKeyEventToCEFKeyEvent(Event_: QKeyEventH; var aCEFKeyEvent : TCEFKeyEvent);  
 var
   windows_key_code : integer;
@@ -900,6 +1006,23 @@ begin
       aCEFKeyEvent.unmodified_character := TempKey[1];
       aCEFKeyEvent.character            := aCEFKeyEvent.unmodified_character;
       Result                            := True;
+    end;
+end;
+
+function  AdjustCefKeyboardInputEvent(Event_ : QKeyEventH; var key_event : TCefKeyboardInputEvent): boolean;
+var
+  TempText : WideString;
+begin
+  Result := False;
+
+  QKeyEvent_text(Event_, @TempText);
+
+  if (length(TempText) > 0) then
+    begin
+      key_event.windows_key_code := ord(TempText[1]);
+      SetKeyboardText(ord(TempText[1]), key_event.unmodified_text);
+      SetKeyboardText(ord(TempText[1]), key_event.text);
+      Result := True;
     end;
 end;
 

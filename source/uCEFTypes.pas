@@ -5090,6 +5090,8 @@ type
   /// </summary>
   /// <remarks>
   /// <para><see href="https://bitbucket.org/chromiumembedded/cef/src/master/include/internal/cef_types_input.h">CEF source file: /include/internal/cef_types_input.h (cef_keyboard_input_event_t)</see></para>
+  /// <para><see href="https://github.com/chromium/chromium/blob/main/third_party/blink/public/common/input/web_keyboard_event.h">Chromium source file: /third_party/blink/public/common/input/web_keyboard_event.h (WebKeyboardEvent)</see></para>
+  /// <para><see href="https://github.com/chromium/chromium/blob/main/third_party/blink/public/common/input/web_input_event.h">Chromium source file: /third_party/blink/public/common/input/web_input_event.h (WebInputEvent)</see></para>
   /// </remarks>
   TCefKeyboardInputEvent = record
     /// <summary>
@@ -5124,7 +5126,7 @@ type
     /// <summary>
     /// Logical key meaning in Chromium's encoded DomKey representation. Use
     /// CEF_DOM_KEY_* named values, or encoded Unicode/dead-key values as defined
-    /// by cef_dom_key_t. Zero indicates no known logical key value.
+    /// by TCefDomKey. Zero indicates no known logical key value.
     /// </summary>
     dom_key                             : cardinal;
     /// <summary>
