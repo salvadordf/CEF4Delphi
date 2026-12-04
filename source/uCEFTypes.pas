@@ -2265,23 +2265,23 @@ type
     /// <summary>
     /// Notification that a key transitioned from "up" to "down".
     /// </summary>
-    CEF_KEYEVENT_RAWKEYDOWN = 0,
+    CEF_KEY_EVENT_RAWKEYDOWN = 0,
     /// <summary>
     /// Notification that a key was pressed. This does not necessarily correspond
     /// to a character depending on the key and language. Use KEYEVENT_CHAR for
     /// character input.
     /// </summary>
-    CEF_KEYEVENT_KEYDOWN,
+    CEF_KEY_EVENT_KEYDOWN,
     /// <summary>
     /// Notification that a key was released.
     /// </summary>
-    CEF_KEYEVENT_KEYUP,
+    CEF_KEY_EVENT_KEYUP,
     /// <summary>
     /// Notification that a character was typed. Use this for text input. Key
     /// down events may generate 0, 1, or more than one character event depending
     /// on the key, locale, and operating system.
     /// </summary>
-    CEF_KEYEVENT_CHAR
+    CEF_KEY_EVENT_CHAR
   );
 
   /// <summary>

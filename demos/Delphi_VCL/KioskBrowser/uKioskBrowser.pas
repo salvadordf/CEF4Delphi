@@ -327,7 +327,7 @@ begin
   Result := False;
 
   if (event <> nil) and
-     (event.kind in [CEF_KEYEVENT_KEYDOWN, CEF_KEYEVENT_KEYUP]) and
+     (event.kind in [CEF_KEY_EVENT_KEYDOWN, CEF_KEY_EVENT_KEYUP]) and
      (event.windows_key_code = VK_ESCAPE) then
     isKeyboardShortcut := True;
 end;

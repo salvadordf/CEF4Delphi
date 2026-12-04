@@ -917,8 +917,8 @@ begin
   TempType := QEvent_type(QEventH(Event_));
 
   case TempType of
-    QEventKeyRelease : key_event.type_ := CEF_KEYEVENT_KEYUP;
-    QEventKeyPress   : key_event.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+    QEventKeyRelease : key_event.type_ := CEF_KEY_EVENT_KEYUP;
+    QEventKeyPress   : key_event.type_ := CEF_KEY_EVENT_RAWKEYDOWN;
     else
       exit;
   end;

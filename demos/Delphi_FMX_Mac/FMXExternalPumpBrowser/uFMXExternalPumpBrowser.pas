@@ -392,7 +392,7 @@ begin
   if not(Panel1.IsFocused) or (KeyChar = #0) then
     exit;
 
-  TempKeyEvent.kind                    := CEF_KEYEVENT_KEYUP;
+  TempKeyEvent.kind                    := CEF_KEY_EVENT_KEYUP;
   TempKeyEvent.native_key_code         := KeyToMacOSKeyCode(Key);
   TempKeyEvent.modifiers               := getModifiers(Shift, TempKeyEvent.native_key_code);
   TempKeyEvent.windows_key_code        := 0;
@@ -413,7 +413,7 @@ var
 begin
   if not(Panel1.IsFocused) then exit;
 
-  TempKeyEvent.kind                    := CEF_KEYEVENT_KEYDOWN;
+  TempKeyEvent.kind                    := CEF_KEY_EVENT_KEYDOWN;
   TempKeyEvent.native_key_code         := KeyToMacOSKeyCode(Key);
   TempKeyEvent.modifiers               := getModifiers(Shift, TempKeyEvent.native_key_code);
   TempKeyEvent.windows_key_code        := 0;
@@ -428,7 +428,7 @@ begin
                                          CEF_MACOS_ARROW_KEYS +
                                          CEF_MACOS_FUNCTION_KEYS) then
     begin
-      TempKeyEvent.kind := CEF_KEYEVENT_CHAR;
+      TempKeyEvent.kind := CEF_KEY_EVENT_CHAR;
       chrmosr.SendKeyEvent(@TempKeyEvent);
     end;
 end;

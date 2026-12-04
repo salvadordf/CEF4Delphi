@@ -310,9 +310,9 @@ begin
       TempCefEvent.size := SizeOf(TCefKeyboardInputEvent);
       KeyboardInputEventFromGdkEvent(aEvent, TempCefEvent);
 
-      TempCefEvent.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+      TempCefEvent.type_ := CEF_KEY_EVENT_RAWKEYDOWN;
       Chromium1.SendKeyboardEvent(TempCefEvent);
-      TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+      TempCefEvent.type_ := CEF_KEY_EVENT_CHAR;
       Chromium1.SendKeyboardEvent(TempCefEvent);
     end;
 end;
@@ -330,7 +330,7 @@ begin
       TempCefEvent.size := SizeOf(TCefKeyboardInputEvent);
       KeyboardInputEventFromGdkEvent(aEvent, TempCefEvent);
 
-      TempCefEvent.type_ := CEF_KEYEVENT_KEYUP;
+      TempCefEvent.type_ := CEF_KEY_EVENT_KEYUP;
       Chromium1.SendKeyboardEvent(TempCefEvent);
     end;
 end;

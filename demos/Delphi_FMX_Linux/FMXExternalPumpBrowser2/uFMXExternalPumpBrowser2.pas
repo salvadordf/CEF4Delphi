@@ -142,14 +142,14 @@ begin
 
       if (Event^._type = GDK_KEY_PRESS) then
         begin
-          TempCefEvent.kind := CEF_KEYEVENT_RAWKEYDOWN;
+          TempCefEvent.kind := CEF_KEY_EVENT_RAWKEYDOWN;
           FMXExternalPumpBrowserFrm.SendCEFKeyEvent(TempCefEvent);
-          TempCefEvent.kind := CEF_KEYEVENT_CHAR;
+          TempCefEvent.kind := CEF_KEY_EVENT_CHAR;
           FMXExternalPumpBrowserFrm.SendCEFKeyEvent(TempCefEvent);
         end
        else
         begin
-          TempCefEvent.kind := CEF_KEYEVENT_KEYUP;
+          TempCefEvent.kind := CEF_KEY_EVENT_KEYUP;
           FMXExternalPumpBrowserFrm.SendCEFKeyEvent(TempCefEvent);
         end;
 

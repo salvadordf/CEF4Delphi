@@ -390,13 +390,13 @@ begin
   {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
   QTKeyEventToCEFKeyEvent(QKeyEventH(Event_), TempCefEvent);
 
-  TempCefEvent.kind := CEF_KEYEVENT_RAWKEYDOWN;
+  TempCefEvent.kind := CEF_KEY_EVENT_RAWKEYDOWN;
   //CefKeyEventLog(TempCefEvent);
   Chromium1.SendKeyEvent(@TempCefEvent);
 
   if AdjustCefKeyCharEvent(QKeyEventH(Event_), TempCefEvent) then
     begin
-      TempCefEvent.kind := CEF_KEYEVENT_CHAR;
+      TempCefEvent.kind := CEF_KEY_EVENT_CHAR;
       //CefKeyEventLog(TempCefEvent);
       Chromium1.SendKeyEvent(@TempCefEvent);
     end;
@@ -406,7 +406,7 @@ begin
       Chromium1.SendKeyboardEvent(TempCefEvent);
       if AdjustCefKeyboardInputEvent(QKeyEventH(Event_), TempCefEvent) then
         begin
-          TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+          TempCefEvent.type_ := CEF_KEY_EVENT_CHAR;
           Chromium1.SendKeyEvent(@TempCefEvent);
         end; 
     end;
@@ -424,7 +424,7 @@ begin
   {$IFDEF LEGACY_KEYBOARD_EVENT_HANDLING}
   QTKeyEventToCEFKeyEvent(QKeyEventH(Event_), TempCefEvent);
 
-  TempCefEvent.kind := CEF_KEYEVENT_KEYUP;
+  TempCefEvent.kind := CEF_KEY_EVENT_KEYUP;
   //CefKeyEventLog(TempCefEvent);
   Chromium1.SendKeyEvent(@TempCefEvent);     
   {$ELSE}

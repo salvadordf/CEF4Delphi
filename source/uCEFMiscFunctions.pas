@@ -1731,10 +1731,10 @@ begin
   if (GlobalCEFApp <> nil) and GlobalCEFApp.LibLoaded then
     begin
       case aEvent.kind of
-        CEF_KEYEVENT_RAWKEYDOWN : TempString := 'kind: KEYEVENT_RAWKEYDOWN';
-        CEF_KEYEVENT_KEYDOWN    : TempString := 'kind: KEYEVENT_KEYDOWN';
-        CEF_KEYEVENT_KEYUP      : TempString := 'kind: KEYEVENT_KEYUP';
-        CEF_KEYEVENT_CHAR       : TempString := 'kind: KEYEVENT_CHAR';
+        CEF_KEY_EVENT_RAWKEYDOWN : TempString := 'kind: CEF_KEY_EVENT_RAWKEYDOWN';
+        CEF_KEY_EVENT_KEYDOWN    : TempString := 'kind: CEF_KEY_EVENT_KEYDOWN';
+        CEF_KEY_EVENT_KEYUP      : TempString := 'kind: CEF_KEY_EVENT_KEYUP';
+        CEF_KEY_EVENT_CHAR       : TempString := 'kind: CEF_KEY_EVENT_CHAR';
       end;
 
       TempString := TempString + ', modifiers: $'              + inttohex(aEvent.modifiers, SizeOf(aEvent.modifiers) * 2);
@@ -3087,7 +3087,7 @@ var
   TempTranslatedChar : SHORT;
   TempShiftState     : byte;
 begin
-  if (aEvent.kind = CEF_KEYEVENT_CHAR) and CefIsKeyDown(VK_RMENU) then
+  if (aEvent.kind = CEF_KEY_EVENT_CHAR) and CefIsKeyDown(VK_RMENU) then
     begin
       TempKBLayout       := GetKeyboardLayout(0);
       TempTranslatedChar := VkKeyScanEx(char(aWparam), TempKBLayout);

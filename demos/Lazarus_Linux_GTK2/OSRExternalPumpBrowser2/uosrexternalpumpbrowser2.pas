@@ -198,14 +198,14 @@ begin
 
   if (Event^._type = GDK_KEY_PRESS) then
     begin
-      TempCefEvent.type_ := CEF_KEYEVENT_RAWKEYDOWN;
+      TempCefEvent.type_ := CEF_KEY_EVENT_RAWKEYDOWN;
       Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
-      TempCefEvent.type_ := CEF_KEYEVENT_CHAR;
+      TempCefEvent.type_ := CEF_KEY_EVENT_CHAR;
       Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
     end
    else
     begin
-      TempCefEvent.type_ := CEF_KEYEVENT_KEYUP;
+      TempCefEvent.type_ := CEF_KEY_EVENT_KEYUP;
       Form1.Chromium1.SendKeyboardEvent(TempCefEvent);
     end;
 
